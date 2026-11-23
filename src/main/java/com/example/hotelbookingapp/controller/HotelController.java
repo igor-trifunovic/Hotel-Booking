@@ -3,9 +3,11 @@ package com.example.hotelbookingapp.controller;
 import com.example.hotelbookingapp.dto.CreateHotelRequest;
 import com.example.hotelbookingapp.dto.HotelResponse;
 import com.example.hotelbookingapp.dto.HotelSuggestionResponse;
-import com.example.hotelbookingapp.model.Hotel;
+import com.example.hotelbookingapp.dto.PageResponse;
 import com.example.hotelbookingapp.service.HotelService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -25,12 +27,13 @@ public class HotelController {
         return HotelResponse.from(hotelService.createHotel(request));
     }
 
+    // Sorted by name so paging is deterministic: without an explicit sort the
+    // database may return rows in a different order on each page request.
     @GetMapping
-    public List<HotelResponse> getAllHotels() {
-        return hotelService.getAllHotels()
-            .stream()
-            .map(HotelResponse::from)
-            .toList();
+    public PageResponse<HotelResponse> getAllHotels(
+            @PageableDefault(size = 20, sort = "name") Pageable pageable) {
+        return PageResponse.from(
+                hotelService.getAllHotels(pageable).map(HotelResponse::from));
     }
 
     @GetMapping("/{id}")

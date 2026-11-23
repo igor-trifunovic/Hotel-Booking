@@ -58,6 +58,9 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Reads above are public; every other method on hotels and rooms is admin-only
+                        .requestMatchers("/api/hotels/**", "/api/rooms/**").hasRole("ADMIN")
+                        .requestMatchers("/api/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/reservations/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/reservations/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

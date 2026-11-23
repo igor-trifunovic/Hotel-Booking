@@ -8,6 +8,8 @@ import com.example.hotelbookingapp.exception.ConflictException;
 import com.example.hotelbookingapp.model.User;
 import com.example.hotelbookingapp.repository.UserRepository;
 import lombok.AllArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -18,16 +20,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JWTService jwtService;
+    private final AuthenticationManager authenticationManager;
 
     public AuthResponse login(LoginRequest request) {
 
-        User user = userRepository.findByEmail(request.email())
-                .orElseThrow();
+        // Throws BadCredentialsException for both an unknown email and a wrong
+        // password, so the response never reveals which one it was.
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        request.email(), request.password()));
 
-        if (!passwordEncoder.matches(
-                request.password(), user.getPassword())) {
-            throw new RuntimeException("Invalid credentials.");
-        }
+        // Authentication succeeded, so the user must exist.
+        User user = userRepository.findByEmail(request.email())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Authenticated user " + request.email() + " is missing from the database."));
 
         String token = jwtService.generateToken(user);
 

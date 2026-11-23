@@ -1,8 +1,10 @@
 package com.example.hotelbookingapp.config;
 
 import com.example.hotelbookingapp.exception.ConflictException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -46,6 +48,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<Map<String, Object>> handleConflict(RuntimeException ex) {
         return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    // Fixed message on purpose: an unknown email and a wrong password must be
+    // indistinguishable, or the endpoint reveals which emails are registered.
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Map<String, Object>> handleBadCredentials(BadCredentialsException ex) {
+        return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+    }
+
+    // A bad ?sort= property is the client's mistake, not a server fault. Only the
+    // property name is echoed back, never the entity type the exception also names.
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ResponseEntity<Map<String, Object>> handleBadSortProperty(PropertyReferenceException ex) {
+        return buildResponse(HttpStatus.BAD_REQUEST,
+                "Unknown sort property: '" + ex.getPropertyName() + "'.");
     }
 
     private ResponseEntity<Map<String, Object>> buildResponse

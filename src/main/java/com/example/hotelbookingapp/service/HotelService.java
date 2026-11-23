@@ -6,6 +6,8 @@ import com.example.hotelbookingapp.dto.HotelSuggestionResponse;
 import com.example.hotelbookingapp.model.Hotel;
 import com.example.hotelbookingapp.model.HotelImage;
 import com.example.hotelbookingapp.repository.HotelRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.NoSuchElementException;
@@ -40,8 +42,8 @@ public class HotelService {
         return hotelRepository.save(hotel);
     }
 
-    public List<Hotel> getAllHotels() {
-        return hotelRepository.findAll();
+    public Page<Hotel> getAllHotels(Pageable pageable) {
+        return hotelRepository.findAll(pageable);
     }
 
     public Hotel getById(Long id) {

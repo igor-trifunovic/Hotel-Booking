@@ -1,11 +1,11 @@
 package com.example.hotelbookingapp;
 
+import com.example.hotelbookingapp.support.AbstractIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
-@SpringBootTest
-class HotelBookingAppApplicationTests {
+// Proves the whole context wires up against a real MySQL: every bean resolves,
+// and Flyway applies all five migrations without a checksum or syntax error.
+class HotelBookingAppApplicationTests extends AbstractIntegrationTest {
 
     @Test
     void contextLoads() {

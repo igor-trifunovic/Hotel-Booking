@@ -34,7 +34,13 @@ public class ReservationService {
         if (numberOfNights <= 0)
             throw new IllegalArgumentException("Check-out date must be after check-in date.");
 
-        if(reservationRepository.existsConflictingReservation(
+        // Lock the room row for the rest of this transaction BEFORE looking for a
+        // conflict. Competing bookings for the same room queue here, which is what
+        // makes the check below and the insert that follows it atomic.
+        Room room = roomRepository.findByIdForUpdate(request.getRoomId())
+                .orElseThrow(() -> new NoSuchElementException("Room not found with ID: " + request.getRoomId()));
+
+        if (reservationRepository.existsConflictingReservation(
             request.getRoomId(),
             request.getCheckInDate(),
             request.getCheckOutDate(),
@@ -42,9 +48,6 @@ public class ReservationService {
         )) {
             throw new ConflictException("Room already booked.");
         }
-
-        Room room = roomRepository.findById(request.getRoomId())
-                .orElseThrow(() -> new NoSuchElementException("Room not found with ID: " + request.getRoomId()));
 
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         String email = authentication.getName();
