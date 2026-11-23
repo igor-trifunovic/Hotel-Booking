@@ -1,0 +1,109 @@
+# Hotel Booking API
+
+A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on MySQL.
+
+> Frontend: [Hotel-Booking-Frontend](https://github.com/igor-trifunovic/Hotel-Booking-Frontend)
+
+Guests search hotels by name or location for a date range and see only the rooms
+that are genuinely free, then book, review and cancel their reservations. Booking
+conflicts are resolved in the database with a date-overlap query rather than in
+application code, and the schema is versioned with Flyway instead of Hibernate
+auto-DDL, so every change is reviewable and reproducible.
+
+This repository holds the API only. The React client lives in
+[Hotel-Booking-Frontend](https://github.com/igor-trifunovic/Hotel-Booking-Frontend)
+and talks to it over REST; CORS here is configured for that client on
+`localhost:3000`.
+
+## Features
+
+- **Stateless JWT authentication** with BCrypt password hashing and USER/ADMIN roles
+- **Hotel search** across name and location for a date range, returning available
+  room counts and the lowest nightly price per hotel
+- **Availability check** per hotel that excludes overlapping reservations
+- **Reservations** with automatic price calculation, ownership checks and soft cancellation
+- **Password reset** by emailed single-use token, valid 30 minutes
+- **Hotel images**: a cover image per hotel plus an ordered gallery
+- **Autocomplete suggestions** for the search field
+- Consistent JSON error responses mapped from typed exceptions
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Language / runtime | Java 21 |
+| Framework | Spring Boot 3.5.9 (Web, Data JPA, Security, Validation, Mail) |
+| Database | MySQL 8 with Flyway migrations |
+| Auth | JJWT 0.12.6, BCrypt |
+| Build | Maven (wrapper included) |
+
+## API
+
+| Method | Endpoint | Access |
+|---|---|---|
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| POST | `/api/auth/forgot-password` | Public |
+| POST | `/api/auth/reset-password` | Public |
+| GET | `/api/search?query=&checkIn=&checkOut=` | Public |
+| GET | `/api/availability?hotelId=&checkIn=&checkOut=` | Public |
+| GET | `/api/hotels`, `/api/hotels/{id}`, `/api/hotels/suggestions` | Public |
+| GET | `/api/rooms?hotelId=` | Public |
+| POST | `/api/hotels`, `/api/rooms` | Authenticated |
+| POST | `/api/reservations` | Authenticated |
+| GET | `/api/reservations/me` | Authenticated |
+| PUT/DELETE | `/api/reservations/{id}` | Owner |
+| GET | `/api/reservations?hotelId=` | ADMIN |
+
+## Getting started
+
+Requirements: Java 21, MySQL 8.
+
+1. Create the database:
+
+   ```sql
+   CREATE DATABASE hotelbooking;
+   ```
+
+2. Provide the configuration values, either as environment variables or in a
+   gitignored `.env` file at the project root:
+
+   ```properties
+   DB_USERNAME=root
+   DB_PASSWORD=your_password
+   JWT_SECRET=base64_encoded_256_bit_key
+   MAIL_USERNAME=you@gmail.com
+   MAIL_PASSWORD=google_app_password
+   ```
+
+3. Run it. Flyway applies the migrations on startup:
+
+   ```bash
+   ./mvnw spring-boot:run
+   ```
+
+The API is then available at `http://localhost:8080`.
+
+`app.cors.allowed.origins` and `app.frontend.url` both point at
+`http://localhost:3000`, the frontend's dev server. The reset-password email links
+there, so run the frontend too if you want to exercise that flow end to end.
+
+Registration always creates a USER. To get an admin, promote a row directly:
+
+```sql
+UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
+```
+
+## Database
+
+Five migrations under `src/main/resources/db/migration` define the whole schema:
+users, hotels, rooms, reservations, password-reset tokens and hotel images.
+`spring.jpa.hibernate.ddl-auto=none`, so Hibernate never alters tables.
+
+## Status and roadmap
+
+Working backend, actively being extended. Next up:
+
+- Admin-only gating for hotel and room creation
+- Pessimistic locking on the booking path to close the double-booking race
+- Test coverage, starting with the booking-conflict rules
