@@ -1,6 +1,6 @@
 # Hotel Booking API
 
-A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on MySQL.
+A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on PostgreSQL.
 
 > Frontend: [Hotel-Booking-Frontend](https://github.com/igor-trifunovic/Hotel-Booking-Frontend)
 
@@ -33,7 +33,7 @@ and talks to it over REST; CORS here is configured for that client on
 |---|---|
 | Language / runtime | Java 21 |
 | Framework | Spring Boot 3.5.9 (Web, Data JPA, Security, Validation, Mail) |
-| Database | MySQL 8 with Flyway migrations |
+| Database | PostgreSQL 14 with Flyway migrations |
 | Auth | JJWT 0.12.6, BCrypt |
 | Build | Maven (wrapper included) |
 
@@ -57,9 +57,9 @@ and talks to it over REST; CORS here is configured for that client on
 
 ## Getting started
 
-Requirements: Java 21, MySQL 8.
+Requirements: Java 21 and PostgreSQL 14. Docker is needed for integration tests.
 
-1. Create the database:
+1. Connect as your application role and create the database. The role must own the database or have permission to create objects in its schema.
 
    ```sql
    CREATE DATABASE hotelbooking;
@@ -69,7 +69,7 @@ Requirements: Java 21, MySQL 8.
    gitignored `.env` file at the project root:
 
    ```properties
-   DB_USERNAME=root
+   DB_USERNAME=your_postgresql_role
    DB_PASSWORD=your_password
    JWT_SECRET=base64_encoded_256_bit_key
    MAIL_USERNAME=you@gmail.com
@@ -100,10 +100,23 @@ Five migrations under `src/main/resources/db/migration` define the whole schema:
 users, hotels, rooms, reservations, password-reset tokens and hotel images.
 `spring.jpa.hibernate.ddl-auto=none`, so Hibernate never alters tables.
 
+Use a fresh PostgreSQL database for this migration set. Import existing MySQL
+data separately if it needs to be retained.
+
+## Tests
+
+With Docker running, execute the full test suite from the repository root:
+
+```powershell
+.\mvnw.cmd verify
+```
+
+The integration tests start PostgreSQL with Testcontainers and run the Flyway
+migrations before exercising reservation concurrency and the reservation API.
+
 ## Status and roadmap
 
 Working backend, actively being extended. Next up:
 
 - Admin-only gating for hotel and room creation
-- Pessimistic locking on the booking path to close the double-booking race
-- Test coverage, starting with the booking-conflict rules
+- Browser-level coverage for the reservation workflow
