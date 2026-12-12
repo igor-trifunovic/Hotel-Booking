@@ -1,6 +1,7 @@
 package com.example.hotelbookingapp.service;
 
 import com.example.hotelbookingapp.dto.HotelSearchResponse;
+import com.example.hotelbookingapp.enums.ReservationStatus;
 import com.example.hotelbookingapp.model.Hotel;
 import com.example.hotelbookingapp.model.Room;
 import com.example.hotelbookingapp.repository.HotelRepository;
@@ -34,7 +35,7 @@ public class SearchService {
 
         // Query to find all available rooms for all matching hotels
         Map<Long, List<Room>> availableRoomsByHotel = roomRepository
-                .findAvailableRoomsForHotels(hotelIDs, checkIn, checkOut)
+                .findAvailableRoomsForHotels(hotelIDs, checkIn, checkOut, ReservationStatus.CANCELLED)
                 .stream()
                 .collect(Collectors.groupingBy(room -> room.getHotel().getId()));
 

@@ -109,6 +109,19 @@ INSERT INTO hotel_staff (user_id, hotel_id) VALUES (42, 7);
 - Requests for an unassigned hotel return HTTP 403. Duplicate room numbers
   within the assigned hotel return HTTP 409.
 
+## Staff reservations
+
+Use the bearer token of a staff member assigned to the hotel.
+
+- `POST /api/staff/hotels/{hotelId}/reservations` creates a reservation for an
+  existing guest account. Send `guestId`, `roomId`, `checkInDate` and
+  `checkOutDate` in the JSON body. The room must belong to the hotel.
+- `DELETE /api/staff/hotels/{hotelId}/reservations/{reservationId}` cancels a
+  reservation for that hotel and returns HTTP 204.
+
+Dates use ISO format and the checkout date is exclusive. An active overlap
+returns HTTP 409. Cancellation makes the room available for the affected dates.
+
 ## Database
 
 Six migrations under `src/main/resources/db/migration` define the whole schema:
