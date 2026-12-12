@@ -1,9 +1,11 @@
 package com.example.hotelbookingapp.dto;
 
 import com.example.hotelbookingapp.enums.RoomType;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
@@ -13,6 +15,7 @@ public record CreateRoomRequest(
     Long hotelId,
 
     @NotBlank(message = "Room number is required")
+    @Size(max = 20)
     String roomNumber,
 
     @NotNull(message = "Room type is required")
@@ -20,6 +23,7 @@ public record CreateRoomRequest(
 
     @NotNull(message = "Price is required")
     @Positive(message = "Price must be positive")
+    @Digits(integer = 8, fraction = 2)
     BigDecimal price
 
 ) {}

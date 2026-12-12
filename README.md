@@ -94,10 +94,25 @@ Registration always creates a USER. To get an admin, promote a row directly:
 UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
 ```
 
+## Staff room inventory
+
+Use a bearer token for an account assigned to the hotel. An operator can add a
+membership by inserting the existing user and hotel IDs into the database:
+
+```sql
+INSERT INTO hotel_staff (user_id, hotel_id) VALUES (42, 7);
+```
+
+- `GET /api/staff/rooms?hotelId=7` lists the assigned hotel's rooms.
+- `POST /api/staff/rooms` creates a room. Send `hotelId`, `roomNumber`, `roomType`
+  and `price` in the JSON body.
+- Requests for an unassigned hotel return HTTP 403. Duplicate room numbers
+  within the assigned hotel return HTTP 409.
+
 ## Database
 
-Five migrations under `src/main/resources/db/migration` define the whole schema:
-users, hotels, rooms, reservations, password-reset tokens and hotel images.
+Six migrations under `src/main/resources/db/migration` define the whole schema:
+users, hotels, rooms, reservations, password-reset tokens, hotel images and hotel staff assignments.
 `spring.jpa.hibernate.ddl-auto=none`, so Hibernate never alters tables.
 
 Use a fresh PostgreSQL database for this migration set. Import existing MySQL
