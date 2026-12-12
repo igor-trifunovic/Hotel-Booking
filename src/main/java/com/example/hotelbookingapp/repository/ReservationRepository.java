@@ -36,7 +36,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
         AND r.checkOutDate > :checkIn
         AND r.checkInDate < :checkOut
     """)
-    boolean existsConflictingReservationExcludingSelf(
+    boolean hasConflictExcludingReservation(
         @Param("roomId") Long roomId,
         @Param("checkIn") LocalDate checkIn,
         @Param("checkOut") LocalDate checkOut,

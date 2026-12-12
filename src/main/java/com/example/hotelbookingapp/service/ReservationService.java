@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -68,7 +69,7 @@ public class ReservationService {
     }
 
     // Update reservation
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Reservation updateReservation(
             Long reservationId, LocalDate checkInDate, LocalDate checkOutDate) {
         Reservation reservation = reservationRepository.findById(reservationId)
@@ -80,14 +81,19 @@ public class ReservationService {
 
         if (numberOfNights <= 0) throw new IllegalArgumentException("Invalid date range.");
 
+        Long roomId = reservation.getRoom().getId();
+        // READ_COMMITTED lets the overlap query see bookings committed while waiting for this lock.
+        Room room = roomRepository.findByIdForUpdate(roomId)
+                .orElseThrow(() -> new NoSuchElementException("Room not found with ID: " + roomId));
+
         // Conflict check: ensure the new dates don't overlap another active reservation
-        if (reservationRepository.existsConflictingReservationExcludingSelf(
-                reservation.getRoom().getId(), checkInDate, checkOutDate,
+        if (reservationRepository.hasConflictExcludingReservation(
+                roomId, checkInDate, checkOutDate,
                 ReservationStatus.CANCELLED, reservationId)) {
             throw new ConflictException("Room is already booked for the selected dates.");
         }
 
-        BigDecimal newTotalReservationPrice = reservation.getRoom().getRoomPrice()
+        BigDecimal newTotalReservationPrice = room.getRoomPrice()
                 .multiply(BigDecimal.valueOf(numberOfNights));
 
         reservation.setCheckInDate(checkInDate);

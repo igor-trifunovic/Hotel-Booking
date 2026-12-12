@@ -22,11 +22,15 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +55,8 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
     private UserRepository userRepository;
     @Autowired
     private ReservationRepository reservationRepository;
+    @Autowired
+    private TransactionTemplate transactions;
 
     private Long roomId;
     private List<String> guestEmails;
@@ -132,6 +138,78 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
         assertThat(reservationRepository.count())
                 .as("the room must be booked exactly once, whatever the thread interleaving")
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void rejectsDateChangeWhenConcurrentBookingTakesTheSameDates() throws Exception {
+        LocalDate checkIn = LocalDate.now().plusDays(30);
+        LocalDate checkOut = checkIn.plusDays(3);
+        Long existingId;
+        authenticateAs(guestEmails.getFirst());
+        try {
+            existingId = reservationService.createReservation(
+                    request(checkIn.minusDays(7), checkIn.minusDays(4))).getId();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        CountDownLatch bookingInserted = new CountDownLatch(1);
+        CountDownLatch allowCommit = new CountDownLatch(1);
+        CountDownLatch updateStarted = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> booking = pool.submit(() -> {
+                authenticateAs(guestEmails.get(1));
+                try {
+                    transactions.executeWithoutResult(status -> {
+                        reservationService.createReservation(request(checkIn, checkOut));
+                        bookingInserted.countDown();
+                        await(allowCommit);
+                    });
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            });
+            await(bookingInserted);
+
+            Future<Boolean> updateRejected = pool.submit(() -> {
+                authenticateAs(guestEmails.getFirst());
+                try {
+                    updateStarted.countDown();
+                    reservationService.updateReservation(existingId, checkIn, checkOut);
+                    return false;
+                } catch (ConflictException e) {
+                    return true;
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            });
+
+            await(updateStarted);
+            try {
+                updateRejected.get(3, TimeUnit.SECONDS);
+            } catch (TimeoutException ignored) {
+                // A correctly serialised update can be waiting for the booking's room lock.
+            } finally {
+                allowCommit.countDown();
+            }
+            booking.get(15, TimeUnit.SECONDS);
+            assertThat(updateRejected.get(15, TimeUnit.SECONDS)).isTrue();
+            assertThat(reservationRepository.findById(existingId).orElseThrow().getCheckInDate())
+                    .isEqualTo(checkIn.minusDays(7));
+        } finally {
+            allowCommit.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    private void await(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(15, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted while waiting for the test transaction", e);
+        }
     }
 
     private void authenticateAs(String email) {

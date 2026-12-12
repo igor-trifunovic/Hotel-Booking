@@ -19,10 +19,11 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     // Takes an InnoDB row lock on the room (SELECT ... FOR UPDATE) that is held for
     // the rest of the calling transaction, so bookings for the same room serialise.
     //
-    // It must be the transaction's FIRST statement: a locking read creates no
+    // Under REPEATABLE READ, take this lock before the first consistent read.
+    // A locking read creates no
     // consistent-read snapshot, so the plain SELECT that follows establishes the
     // snapshot afterwards and therefore sees what the previous lock holder committed.
-    // Under REPEATABLE READ, reading the room second would pin an older snapshot and
+    // A plain read before taking the lock would pin an older snapshot and
     // the overlap check would miss the row that was just inserted.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Room r WHERE r.id = :id")
