@@ -49,7 +49,7 @@ and talks to it over REST; CORS here is configured for that client on
 | GET | `/api/availability?hotelId=&checkIn=&checkOut=` | Public |
 | GET | `/api/hotels`, `/api/hotels/{id}`, `/api/hotels/suggestions` | Public |
 | GET | `/api/rooms?hotelId=` | Public |
-| POST | `/api/hotels`, `/api/rooms` | Authenticated |
+| POST | `/api/hotels`, `/api/rooms` | ADMIN |
 | POST | `/api/reservations` | Authenticated |
 | GET | `/api/reservations/me` | Authenticated |
 | PUT/DELETE | `/api/reservations/{id}` | Owner |
@@ -122,6 +122,17 @@ Use the bearer token of a staff member assigned to the hotel.
 Dates use ISO format and the checkout date is exclusive. An active overlap
 returns HTTP 409. Cancellation makes the room available for the affected dates.
 
+## Staff access rules
+
+Staff endpoints require a valid bearer token and a current membership in
+`hotel_staff` for the requested hotel. Membership grants reception access for
+that hotel and is checked on every operation. A platform administrator also
+needs a membership to use staff endpoints.
+
+Staff requests without valid authentication return HTTP 401. Requests for an
+unassigned hotel return HTTP 403. A room or reservation ID outside the requested
+hotel returns HTTP 404. Removing a membership revokes staff access immediately.
+
 ## Database
 
 Six migrations under `src/main/resources/db/migration` define the whole schema:
@@ -146,5 +157,4 @@ migrations before exercising reservation concurrency and the reservation API.
 
 Working backend, actively being extended. Next up:
 
-- Admin-only gating for hotel and room creation
 - Browser-level coverage for the reservation workflow

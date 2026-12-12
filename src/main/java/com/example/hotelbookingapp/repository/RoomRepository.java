@@ -40,6 +40,15 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
             """)
     Optional<Room> findReservationRoomForUpdate(@Param("reservationId") Long reservationId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT r FROM Room r
+            WHERE r.hotel.id = :hotelId
+            AND r.id = (SELECT booking.room.id FROM Reservation booking WHERE booking.id = :reservationId)
+            """)
+    Optional<Room> findHotelReservationRoomForUpdate(@Param("hotelId") Long hotelId,
+                                                     @Param("reservationId") Long reservationId);
+
     @Query("""
         SELECT r FROM Room r
         WHERE r.hotel.id IN :hotelIds

@@ -60,6 +60,8 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
         LocalDate checkOut = checkIn.plusDays(2);
         String booking = bookingBody(room.getId(), guest.getId(), checkIn, checkOut);
 
+        mvc.perform(post(STAFF_RESERVATIONS, hotelId).contentType(MediaType.APPLICATION_JSON).content(booking))
+                .andExpect(status().isUnauthorized());
         mvc.perform(create(guestBearer, hotelId, booking)).andExpect(status().isForbidden());
         mvc.perform(create(bearer, otherHotelId, booking)).andExpect(status().isForbidden());
         mvc.perform(create(bearer, hotelId, bookingBody(otherRoom.getId(), guest.getId(), checkIn, checkOut)))
@@ -71,6 +73,19 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.totalPrice").value(240.0))
                 .andReturn();
         long reservationId = json.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+
+        var foreignBooking = mvc.perform(post("/api/reservations")
+                .header(HttpHeaders.AUTHORIZATION, guestBearer).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"roomId":%d,"checkInDate":"%s","checkOutDate":"%s"}
+                        """.formatted(otherRoom.getId(), checkIn, checkOut)))
+                .andExpect(status().isOk())
+                .andReturn();
+        long foreignId = json.readTree(foreignBooking.getResponse().getContentAsString()).get("id").asLong();
+        mvc.perform(delete(STAFF_RESERVATIONS + "/{reservationId}", hotelId, foreignId)
+                .header(HttpHeaders.AUTHORIZATION, bearer)).andExpect(status().isNotFound());
+        mvc.perform(delete(STAFF_RESERVATIONS + "/{reservationId}", hotelId, reservationId))
+                .andExpect(status().isUnauthorized());
         mvc.perform(create(bearer, hotelId, booking)).andExpect(status().isConflict());
         mvc.perform(create(bearer, hotelId, bookingBody(room.getId(), guest.getId(), checkOut, checkOut.plusDays(1))))
                 .andExpect(status().isCreated());

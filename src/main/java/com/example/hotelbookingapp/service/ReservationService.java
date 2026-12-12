@@ -26,6 +26,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
+    private final HotelStaffAccess staffAccess;
 
     // Create a new reservation
     @Transactional
@@ -44,7 +45,7 @@ public class ReservationService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Reservation createStaffReservation(String staffEmail, Long hotelId, StaffReservationRequest request) {
-        requireHotelStaff(staffEmail, hotelId);
+        staffAccess.requireMembership(staffEmail, hotelId);
         long numberOfNights = requireValidStay(request.getCheckInDate(), request.getCheckOutDate());
         Room room = roomRepository.findHotelRoomForUpdate(request.getRoomId(), hotelId)
                 .orElseThrow(() -> new NoSuchElementException("Room not found in this hotel."));
@@ -119,11 +120,9 @@ public class ReservationService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancelStaffReservation(String staffEmail, Long hotelId, Long reservationId) {
-        requireHotelStaff(staffEmail, hotelId);
-        Room room = lockReservationRoom(reservationId);
-        if (!hotelId.equals(room.getHotel().getId())) {
-            throw new NoSuchElementException("Reservation not found in this hotel.");
-        }
+        staffAccess.requireMembership(staffEmail, hotelId);
+        roomRepository.findHotelReservationRoomForUpdate(hotelId, reservationId)
+                .orElseThrow(() -> new NoSuchElementException("Reservation not found in this hotel."));
         findReservation(reservationId).setReservationStatus(ReservationStatus.CANCELLED);
     }
 
@@ -136,13 +135,6 @@ public class ReservationService {
         return reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new NoSuchElementException("Reservation with ID " + reservationId + " not found."));
     }
-
-    private void requireHotelStaff(String staffEmail, Long hotelId) {
-        if (!userRepository.isStaffAtHotel(staffEmail, hotelId)) {
-            throw new SecurityException("Access to this hotel's reservations is forbidden.");
-        }
-    }
-
 
     // Verifies that the currently authenticated user owns the reservation
     private void verifyOwnership(Reservation reservation) {

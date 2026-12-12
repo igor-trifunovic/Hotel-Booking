@@ -6,7 +6,6 @@ import com.example.hotelbookingapp.model.Hotel;
 import com.example.hotelbookingapp.model.Room;
 import com.example.hotelbookingapp.repository.HotelRepository;
 import com.example.hotelbookingapp.repository.RoomRepository;
-import com.example.hotelbookingapp.repository.UserRepository;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -19,29 +18,23 @@ public class RoomService {
     private final RoomRepository roomRepository;
     private final HotelRepository hotelRepository;
 
-    private final UserRepository userRepository;
+    private final HotelStaffAccess staffAccess;
 
     public RoomService(RoomRepository roomRepository, HotelRepository hotelRepository,
-                       UserRepository userRepository) {
-        this.userRepository = userRepository;
+                       HotelStaffAccess staffAccess) {
+        this.staffAccess = staffAccess;
         this.roomRepository = roomRepository;
         this.hotelRepository = hotelRepository;
     }
 
     public List<Room> getStaffInventory(String email, Long hotelId) {
-        requireHotelStaff(email, hotelId);
+        staffAccess.requireMembership(email, hotelId);
         return getRoomsByHotel(hotelId);
     }
 
     public Room createStaffRoom(String email, CreateRoomRequest request) {
-        requireHotelStaff(email, request.hotelId());
+        staffAccess.requireMembership(email, request.hotelId());
         return createRoom(request);
-    }
-
-    private void requireHotelStaff(String email, Long hotelId) {
-        if (!userRepository.isStaffAtHotel(email, hotelId)) {
-            throw new SecurityException("Access to this hotel's inventory is forbidden.");
-        }
     }
 
     public List<Room> getRoomsByHotel(Long hotelId) {
