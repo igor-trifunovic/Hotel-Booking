@@ -7,6 +7,8 @@ import com.example.hotelbookingapp.exception.ConflictException;
 import com.example.hotelbookingapp.model.*;
 import com.example.hotelbookingapp.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
@@ -144,6 +146,12 @@ public class ReservationService {
         if (!reservation.getUser().getEmail().equals(email)) {
             throw new SecurityException("Forbidden");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Reservation> getStaffReservations(String staffEmail, Long hotelId, Pageable pageable) {
+        staffAccess.requireMembership(staffEmail, hotelId);
+        return reservationRepository.findByRoomHotelIdOrderByCheckInDateDescIdDesc(hotelId, pageable);
     }
 
     // Get all reservations for the specific hotel

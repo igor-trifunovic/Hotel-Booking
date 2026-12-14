@@ -1,10 +1,12 @@
 package com.example.hotelbookingapp.controller;
 
+import com.example.hotelbookingapp.dto.PageResponse;
 import com.example.hotelbookingapp.dto.ReservationResponse;
 import com.example.hotelbookingapp.dto.StaffReservationRequest;
 import com.example.hotelbookingapp.service.ReservationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +18,12 @@ import java.security.Principal;
 public class StaffReservationController {
 
     private final ReservationService reservations;
+
+    @GetMapping
+    public PageResponse<ReservationResponse> list(Principal staff, @PathVariable Long hotelId, Pageable pageable) {
+        return PageResponse.from(reservations.getStaffReservations(staff.getName(), hotelId, pageable)
+                .map(ReservationResponse::from));
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

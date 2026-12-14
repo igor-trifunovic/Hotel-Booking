@@ -25,6 +25,7 @@ import java.util.UUID;
 
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -95,6 +96,25 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
                 .param("checkIn", checkIn.toString())
                 .param("checkOut", checkOut.toString());
         mvc.perform(availability).andExpect(status().isOk()).andExpect(jsonPath("$", empty()));
+
+        mvc.perform(get(STAFF_RESERVATIONS, hotelId))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(STAFF_RESERVATIONS, hotelId).header(HttpHeaders.AUTHORIZATION, guestBearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(STAFF_RESERVATIONS, otherHotelId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(STAFF_RESERVATIONS, hotelId)
+                .header(HttpHeaders.AUTHORIZATION, bearer).param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].checkInDate").value(checkOut.toString()))
+                .andExpect(jsonPath("$.content[0].userName").value("Guest"));
+        mvc.perform(get(STAFF_RESERVATIONS, hotelId)
+                .header(HttpHeaders.AUTHORIZATION, bearer).param("size", "1").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.last").value(true))
+                .andExpect(jsonPath("$.content[0].id").value(is(reservationId), Long.class));
 
         mvc.perform(delete(STAFF_RESERVATIONS + "/{reservationId}", otherHotelId, reservationId)
                 .header(HttpHeaders.AUTHORIZATION, bearer)).andExpect(status().isForbidden());

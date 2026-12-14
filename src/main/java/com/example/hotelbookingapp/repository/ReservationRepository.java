@@ -2,6 +2,9 @@ package com.example.hotelbookingapp.repository;
 
 import com.example.hotelbookingapp.enums.ReservationStatus;
 import com.example.hotelbookingapp.model.Reservation;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -45,6 +48,9 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     );
 
     List<Reservation> findByRoomHotelId(Long hotelId);
+
+    @EntityGraph(attributePaths = {"room", "user"})
+    Page<Reservation> findByRoomHotelIdOrderByCheckInDateDescIdDesc(Long hotelId, Pageable pageable);
 
     List<Reservation> findByUserEmail(String email);
 
