@@ -50,7 +50,15 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findByRoomHotelId(Long hotelId);
 
     @EntityGraph(attributePaths = {"room", "user"})
-    Page<Reservation> findByRoomHotelIdOrderByCheckInDateDescIdDesc(Long hotelId, Pageable pageable);
+    @Query("""
+            SELECT r FROM Reservation r
+            WHERE r.room.hotel.id = :hotelId
+              AND r.reservationStatus <> :excludedStatus
+            ORDER BY r.checkInDate DESC, r.id DESC
+            """)
+    Page<Reservation> findActiveByHotel(@Param("hotelId") Long hotelId,
+                                        @Param("excludedStatus") ReservationStatus excludedStatus,
+                                        Pageable pageable);
 
     List<Reservation> findByUserEmail(String email);
 

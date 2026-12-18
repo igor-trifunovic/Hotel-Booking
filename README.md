@@ -113,7 +113,7 @@ INSERT INTO hotel_staff (user_id, hotel_id) VALUES (42, 7);
 
 Use the bearer token of a staff member assigned to the hotel.
 
-- `GET /api/staff/hotels/{hotelId}/reservations` returns the hotel's reservations
+- `GET /api/staff/hotels/{hotelId}/reservations` returns the hotel's active reservations
   ordered by check-in date and ID, newest first. Use zero-based `page` and
   `size` to navigate the paginated response.
 

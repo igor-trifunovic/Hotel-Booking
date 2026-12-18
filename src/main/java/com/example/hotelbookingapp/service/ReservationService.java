@@ -151,7 +151,7 @@ public class ReservationService {
     @Transactional(readOnly = true)
     public Page<Reservation> getStaffReservations(String staffEmail, Long hotelId, Pageable pageable) {
         staffAccess.requireMembership(staffEmail, hotelId);
-        return reservationRepository.findByRoomHotelIdOrderByCheckInDateDescIdDesc(hotelId, pageable);
+        return reservationRepository.findActiveByHotel(hotelId, ReservationStatus.CANCELLED, pageable);
     }
 
     // Get all reservations for the specific hotel

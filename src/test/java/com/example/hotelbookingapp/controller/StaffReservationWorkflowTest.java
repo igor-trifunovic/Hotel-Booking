@@ -121,6 +121,12 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
         mvc.perform(delete(STAFF_RESERVATIONS + "/{reservationId}", hotelId, reservationId)
                 .header(HttpHeaders.AUTHORIZATION, bearer)).andExpect(status().isNoContent());
 
+        mvc.perform(get(STAFF_RESERVATIONS, hotelId).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content", hasSize(1)))
+                .andExpect(jsonPath("$.content[0].checkInDate").value(checkOut.toString()));
+
         mvc.perform(availability).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].roomId").value(is(room.getId()), Long.class));
         mvc.perform(get("/api/search").param("query", room.getHotel().getName())
