@@ -1,14 +1,18 @@
 package com.example.hotelbookingapp.service;
 
 import com.example.hotelbookingapp.dto.ReservationRequest;
+import com.example.hotelbookingapp.dto.StaffReservationRequest;
 import com.example.hotelbookingapp.enums.ReservationStatus;
 import com.example.hotelbookingapp.exception.ConflictException;
 import com.example.hotelbookingapp.model.*;
 import com.example.hotelbookingapp.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,40 +28,55 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final RoomRepository roomRepository;
     private final UserRepository userRepository;
+    private final HotelStaffAccess staffAccess;
 
     // Create a new reservation
     @Transactional
     public Reservation createReservation(ReservationRequest request) {
-        long numberOfNights = ChronoUnit.DAYS.between(
-                request.getCheckInDate(), request.getCheckOutDate());
-
-        if (numberOfNights <= 0)
-            throw new IllegalArgumentException("Check-out date must be after check-in date.");
-
-        // Lock the room row for the rest of this transaction BEFORE looking for a
-        // conflict. Competing bookings for the same room queue here, which is what
-        // makes the check below and the insert that follows it atomic.
+        long numberOfNights = requireValidStay(request.getCheckInDate(), request.getCheckOutDate());
+        // Lock before the overlap query so competing requests see committed bookings.
         Room room = roomRepository.findByIdForUpdate(request.getRoomId())
                 .orElseThrow(() -> new NoSuchElementException("Room not found with ID: " + request.getRoomId()));
+        requireAvailable(room, request);
 
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        User guest = userRepository.findByEmail(email)
+                .orElseThrow(() -> new NoSuchElementException("User with email " + email + " not found"));
+        return saveBooking(room, guest, request, numberOfNights);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Reservation createStaffReservation(String staffEmail, Long hotelId, StaffReservationRequest request) {
+        staffAccess.requireMembership(staffEmail, hotelId);
+        long numberOfNights = requireValidStay(request.getCheckInDate(), request.getCheckOutDate());
+        Room room = roomRepository.findHotelRoomForUpdate(request.getRoomId(), hotelId)
+                .orElseThrow(() -> new NoSuchElementException("Room not found in this hotel."));
+        requireAvailable(room, request);
+
+        User guest = userRepository.findById(request.getGuestId())
+                .orElseThrow(() -> new NoSuchElementException("Guest not found."));
+        return saveBooking(room, guest, request, numberOfNights);
+    }
+
+    private long requireValidStay(LocalDate checkIn, LocalDate checkOut) {
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        if (nights <= 0) {
+            throw new IllegalArgumentException("Check-out date must be after check-in date.");
+        }
+        return nights;
+    }
+
+    private void requireAvailable(Room room, ReservationRequest request) {
         if (reservationRepository.existsConflictingReservation(
-            request.getRoomId(),
-            request.getCheckInDate(),
-            request.getCheckOutDate(),
-            ReservationStatus.CANCELLED
-        )) {
+                room.getId(), request.getCheckInDate(), request.getCheckOutDate(), ReservationStatus.CANCELLED)) {
             throw new ConflictException("Room already booked.");
         }
+    }
 
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String email = authentication.getName();
-
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new NoSuchElementException("User with email " + email + " not found"));
-
+    private Reservation saveBooking(Room room, User guest, ReservationRequest request, long numberOfNights) {
         Reservation reservation = new Reservation();
         reservation.setRoom(room);
-        reservation.setUser(user);
+        reservation.setUser(guest);
         reservation.setCheckInDate(request.getCheckInDate());
         reservation.setCheckOutDate(request.getCheckOutDate());
         reservation.setReservationStatus(ReservationStatus.CREATED);
@@ -68,26 +87,22 @@ public class ReservationService {
     }
 
     // Update reservation
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Reservation updateReservation(
             Long reservationId, LocalDate checkInDate, LocalDate checkOutDate) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                .orElseThrow(() -> new NoSuchElementException("Reservation with ID " + reservationId + " not found."));
-
+        Room room = lockReservationRoom(reservationId);
+        Reservation reservation = findReservation(reservationId);
         verifyOwnership(reservation);
-
-        long numberOfNights = ChronoUnit.DAYS.between(checkInDate, checkOutDate);
-
-        if (numberOfNights <= 0) throw new IllegalArgumentException("Invalid date range.");
+        long numberOfNights = requireValidStay(checkInDate, checkOutDate);
 
         // Conflict check: ensure the new dates don't overlap another active reservation
-        if (reservationRepository.existsConflictingReservationExcludingSelf(
-                reservation.getRoom().getId(), checkInDate, checkOutDate,
+        if (reservationRepository.hasConflictExcludingReservation(
+                room.getId(), checkInDate, checkOutDate,
                 ReservationStatus.CANCELLED, reservationId)) {
             throw new ConflictException("Room is already booked for the selected dates.");
         }
 
-        BigDecimal newTotalReservationPrice = reservation.getRoom().getRoomPrice()
+        BigDecimal newTotalReservationPrice = room.getRoomPrice()
                 .multiply(BigDecimal.valueOf(numberOfNights));
 
         reservation.setCheckInDate(checkInDate);
@@ -97,17 +112,30 @@ public class ReservationService {
         return reservationRepository.save(reservation);
     }
 
-    //Cancel reservation
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancelReservation(Long reservationId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
-                    .orElseThrow(() -> new NoSuchElementException
-                            ("Reservation with ID " + reservationId + " not found."));
-
+        lockReservationRoom(reservationId);
+        Reservation reservation = findReservation(reservationId);
         verifyOwnership(reservation);
-
         reservation.setReservationStatus(ReservationStatus.CANCELLED);
-        reservationRepository.save(reservation);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void cancelStaffReservation(String staffEmail, Long hotelId, Long reservationId) {
+        staffAccess.requireMembership(staffEmail, hotelId);
+        roomRepository.findHotelReservationRoomForUpdate(hotelId, reservationId)
+                .orElseThrow(() -> new NoSuchElementException("Reservation not found in this hotel."));
+        findReservation(reservationId).setReservationStatus(ReservationStatus.CANCELLED);
+    }
+
+    private Room lockReservationRoom(Long reservationId) {
+        return roomRepository.findReservationRoomForUpdate(reservationId)
+                .orElseThrow(() -> new NoSuchElementException("Reservation with ID " + reservationId + " not found."));
+    }
+
+    private Reservation findReservation(Long reservationId) {
+        return reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new NoSuchElementException("Reservation with ID " + reservationId + " not found."));
     }
 
     // Verifies that the currently authenticated user owns the reservation
@@ -118,6 +146,12 @@ public class ReservationService {
         if (!reservation.getUser().getEmail().equals(email)) {
             throw new SecurityException("Forbidden");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Reservation> getStaffReservations(String staffEmail, Long hotelId, Pageable pageable) {
+        staffAccess.requireMembership(staffEmail, hotelId);
+        return reservationRepository.findActiveByHotel(hotelId, ReservationStatus.CANCELLED, pageable);
     }
 
     // Get all reservations for the specific hotel

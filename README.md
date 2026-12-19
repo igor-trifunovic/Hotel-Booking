@@ -1,6 +1,6 @@
 # Hotel Booking API
 
-A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on MySQL.
+A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on PostgreSQL.
 
 > Frontend: [Hotel-Booking-Frontend](https://github.com/igor-trifunovic/Hotel-Booking-Frontend)
 
@@ -33,7 +33,7 @@ and talks to it over REST; CORS here is configured for that client on
 |---|---|
 | Language / runtime | Java 21 |
 | Framework | Spring Boot 3.5.9 (Web, Data JPA, Security, Validation, Mail) |
-| Database | MySQL 8 with Flyway migrations |
+| Database | PostgreSQL 14 with Flyway migrations |
 | Auth | JJWT 0.12.6, BCrypt |
 | Build | Maven (wrapper included) |
 
@@ -49,7 +49,7 @@ and talks to it over REST; CORS here is configured for that client on
 | GET | `/api/availability?hotelId=&checkIn=&checkOut=` | Public |
 | GET | `/api/hotels`, `/api/hotels/{id}`, `/api/hotels/suggestions` | Public |
 | GET | `/api/rooms?hotelId=` | Public |
-| POST | `/api/hotels`, `/api/rooms` | Authenticated |
+| POST | `/api/hotels`, `/api/rooms` | ADMIN |
 | POST | `/api/reservations` | Authenticated |
 | GET | `/api/reservations/me` | Authenticated |
 | PUT/DELETE | `/api/reservations/{id}` | Owner |
@@ -57,9 +57,9 @@ and talks to it over REST; CORS here is configured for that client on
 
 ## Getting started
 
-Requirements: Java 21, MySQL 8.
+Requirements: Java 21 and PostgreSQL 14. Docker is needed for integration tests.
 
-1. Create the database:
+1. Connect as your application role and create the database. The role must own the database or have permission to create objects in its schema.
 
    ```sql
    CREATE DATABASE hotelbooking;
@@ -69,7 +69,7 @@ Requirements: Java 21, MySQL 8.
    gitignored `.env` file at the project root:
 
    ```properties
-   DB_USERNAME=root
+   DB_USERNAME=your_postgresql_role
    DB_PASSWORD=your_password
    JWT_SECRET=base64_encoded_256_bit_key
    MAIL_USERNAME=you@gmail.com
@@ -94,16 +94,71 @@ Registration always creates a USER. To get an admin, promote a row directly:
 UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';
 ```
 
+## Staff room inventory
+
+Use a bearer token for an account assigned to the hotel. An operator can add a
+membership by inserting the existing user and hotel IDs into the database:
+
+```sql
+INSERT INTO hotel_staff (user_id, hotel_id) VALUES (42, 7);
+```
+
+- `GET /api/staff/rooms?hotelId=7` lists the assigned hotel's rooms.
+- `POST /api/staff/rooms` creates a room. Send `hotelId`, `roomNumber`, `roomType`
+  and `price` in the JSON body.
+- Requests for an unassigned hotel return HTTP 403. Duplicate room numbers
+  within the assigned hotel return HTTP 409.
+
+## Staff reservations
+
+Use the bearer token of a staff member assigned to the hotel.
+
+- `GET /api/staff/hotels/{hotelId}/reservations` returns the hotel's active reservations
+  ordered by check-in date and ID, newest first. Use zero-based `page` and
+  `size` to navigate the paginated response.
+
+- `POST /api/staff/hotels/{hotelId}/reservations` creates a reservation for an
+  existing guest account. Send `guestId`, `roomId`, `checkInDate` and
+  `checkOutDate` in the JSON body. The room must belong to the hotel.
+- `DELETE /api/staff/hotels/{hotelId}/reservations/{reservationId}` cancels a
+  reservation for that hotel and returns HTTP 204.
+
+Dates use ISO format and the checkout date is exclusive. An active overlap
+returns HTTP 409. Cancellation makes the room available for the affected dates.
+
+## Staff access rules
+
+Staff endpoints require a valid bearer token and a current membership in
+`hotel_staff` for the requested hotel. Membership grants reception access for
+that hotel and is checked on every operation. A platform administrator also
+needs a membership to use staff endpoints.
+
+Staff requests without valid authentication return HTTP 401. Requests for an
+unassigned hotel return HTTP 403. A room or reservation ID outside the requested
+hotel returns HTTP 404. Removing a membership revokes staff access immediately.
+
 ## Database
 
-Five migrations under `src/main/resources/db/migration` define the whole schema:
-users, hotels, rooms, reservations, password-reset tokens and hotel images.
+Six migrations under `src/main/resources/db/migration` define the whole schema:
+users, hotels, rooms, reservations, password-reset tokens, hotel images and hotel staff assignments.
 `spring.jpa.hibernate.ddl-auto=none`, so Hibernate never alters tables.
+
+Use a fresh PostgreSQL database for this migration set. Import existing MySQL
+data separately if it needs to be retained.
+
+## Tests
+
+With Docker running, execute the full test suite from the repository root:
+
+```powershell
+.\mvnw.cmd verify
+```
+
+The integration tests start PostgreSQL with Testcontainers and run the Flyway
+migrations before exercising reservation concurrency and the reservation API.
 
 ## Status and roadmap
 
 Working backend, actively being extended. Next up:
 
-- Admin-only gating for hotel and room creation
-- Pessimistic locking on the booking path to close the double-booking race
-- Test coverage, starting with the booking-conflict rules
+- Browser-level coverage for the reservation workflow
