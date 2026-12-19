@@ -9,10 +9,10 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.example</groupId>
-    <artifactId>HotelBookingApp</artifactId>
+    <artifactId>hotel-management-system-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>HotelBookingApp</name>
-    <description>HotelBookingApp</description>
+    <name>Hotel Management System</name>
+    <description>Hotel Management System REST API</description>
     <url/>
     <licenses>
         <license/>
