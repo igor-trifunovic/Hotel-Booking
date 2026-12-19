@@ -1,4 +1,4 @@
-# Hotel Booking API
+# Hotel Management System API
 
 A REST backend for hotel reservations, built with Spring Boot 3.5 and Java 21 on PostgreSQL.
 
