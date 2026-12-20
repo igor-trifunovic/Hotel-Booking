@@ -1,23 +1,28 @@
 # Hotel Management System — Backend
 
-A REST backend for hotel management and reservations, built with Spring Boot 3.5 and Java 21 on PostgreSQL.
+Hotel Management System (HMS) is a hospitality software project designed for small and medium-sized hotels. It connects a public guest booking website with an internal hotel operations portal through a shared backend and database.
+
+The project is developed incrementally as a professional software engineering portfolio and a foundation for a potential multi-tenant SaaS product.
+
+## Product vision
+
+| Area | Target workflows |
+|---|---|
+| Guest booking | Hotel discovery, availability by room type and occupancy, rate plans, offers, checkout, reservation management and online check-in |
+| Front desk | Daily arrivals and departures, in-house guests, room calendar, reservations, check-in/check-out and guest folios |
+| Housekeeping | Prioritized cleaning tasks, room readiness and maintenance reporting on mobile devices |
+| Management | Seasonal pricing, promotions, occupancy and revenue reporting, staff administration and audit history |
+
+## Architecture direction
+
+The target architecture is a modular monolith with clear domain boundaries and hotel-scoped access. The guest website and staff portal share the same Spring Boot API and PostgreSQL database. The model will evolve toward multi-tenant isolation, with further infrastructure introduced as operational needs arise.
 
 > Frontend: [Hotel-Management-System-Frontend](https://github.com/igor-trifunovic/Hotel-Management-System-Frontend)
 
-Guests search hotels by name or location for a date range and see only the rooms
-that are genuinely free, then book, review and cancel their reservations. Booking
-conflicts are resolved in the database with a date-overlap query rather than in
-application code, and the schema is versioned with Flyway instead of Hibernate
-auto-DDL, so every change is reviewable and reproducible.
-
-This repository holds the API only. The React client lives in
-[Hotel-Management-System-Frontend](https://github.com/igor-trifunovic/Hotel-Management-System-Frontend)
-and talks to it over REST; CORS here is configured for that client on
-`localhost:3000`.
-
-## Features
+## Implemented capabilities
 
 - **Stateless JWT authentication** with BCrypt password hashing and USER/ADMIN roles
+- **Staff operations** with hotel-scoped room inventory, active reservation listing, staff-created bookings and cancellation
 - **Hotel search** across name and location for a date range, returning available
   room counts and the lowest nightly price per hotel
 - **Availability check** per hotel that excludes overlapping reservations
@@ -157,8 +162,10 @@ With Docker running, execute the full test suite from the repository root:
 The integration tests start PostgreSQL with Testcontainers and run the Flyway
 migrations before exercising reservation concurrency and the reservation API.
 
-## Status and roadmap
+## Development roadmap
 
-Working backend, actively being extended. Next up:
-
-- Browser-level coverage for the reservation workflow
+- Guest-first booking experience, occupancy-aware room types, rates and offers
+- Front desk lifecycle: arrivals, departures, room assignment and stay status
+- Housekeeping and room readiness workflows
+- Folios, payments, financial reporting and audit history
+- Multi-tenant SaaS evolution, observability and deployment automation
