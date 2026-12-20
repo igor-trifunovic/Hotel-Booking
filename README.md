@@ -67,7 +67,7 @@ Requirements: Java 21 and PostgreSQL 14. Docker is needed for integration tests.
 1. Connect as your application role and create the database. The role must own the database or have permission to create objects in its schema.
 
    ```sql
-   CREATE DATABASE hotelbooking;
+   CREATE DATABASE hotelmanagementsystem;
    ```
 
 2. Provide the configuration values, either as environment variables or in a
