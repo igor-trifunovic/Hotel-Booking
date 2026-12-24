@@ -3,6 +3,8 @@ package com.example.hotelmanagementsystem.controller;
 import com.example.hotelmanagementsystem.enums.Role;
 import com.example.hotelmanagementsystem.enums.RoomType;
 import com.example.hotelmanagementsystem.model.Hotel;
+import com.example.hotelmanagementsystem.dto.CreateRoomRequest;
+import com.example.hotelmanagementsystem.service.RoomService;
 import com.example.hotelmanagementsystem.model.Room;
 import com.example.hotelmanagementsystem.model.User;
 import com.example.hotelmanagementsystem.repository.HotelRepository;
@@ -40,6 +42,7 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @Autowired private HotelRepository hotels;
+    @Autowired private RoomService roomService;
     @Autowired private UserRepository users;
     @Autowired private JWTService tokens;
     @Autowired private JdbcClient jdbc;
@@ -138,13 +141,9 @@ class StaffReservationWorkflowTest extends AbstractIntegrationTest {
         Hotel hotel = new Hotel();
         hotel.setName(hotelName);
         hotel.setLocation("Berlin");
-        Room room = new Room();
-        room.setRoomNumber("101");
-        room.setRoomType(RoomType.DOUBLE_BED);
-        room.setRoomPrice(new BigDecimal("120.00"));
-        room.setHotel(hotel);
-        hotel.getRooms().add(room);
-        return hotels.save(hotel).getRooms().getFirst();
+        Hotel saved = hotels.save(hotel);
+        return roomService.createRoom(new CreateRoomRequest(
+                saved.getId(), "101", RoomType.DOUBLE_BED, new BigDecimal("120.00")));
     }
 
     private User saveUser(String name) {
