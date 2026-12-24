@@ -5,7 +5,7 @@ import com.example.hotelmanagementsystem.enums.Role;
 import com.example.hotelmanagementsystem.enums.RoomType;
 import com.example.hotelmanagementsystem.exception.ConflictException;
 import com.example.hotelmanagementsystem.model.Hotel;
-import com.example.hotelmanagementsystem.model.Room;
+import com.example.hotelmanagementsystem.dto.CreateRoomRequest;
 import com.example.hotelmanagementsystem.model.User;
 import com.example.hotelmanagementsystem.repository.HotelRepository;
 import com.example.hotelmanagementsystem.repository.ReservationRepository;
@@ -51,6 +51,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
     private ReservationService reservationService;
     @Autowired
     private HotelRepository hotelRepository;
+    @Autowired private RoomService roomService;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -69,14 +70,9 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
         hotel.setName("Concurrency Test Hotel");
         hotel.setLocation("Testville");
 
-        Room room = new Room();
-        room.setRoomNumber("101");
-        room.setRoomType(RoomType.DOUBLE_BED);
-        room.setRoomPrice(new BigDecimal("120.00"));
-        room.setHotel(hotel);
-        hotel.getRooms().add(room);
-
-        roomId = hotelRepository.save(hotel).getRooms().getFirst().getId();
+        Hotel saved = hotelRepository.save(hotel);
+        roomId = roomService.createRoom(new CreateRoomRequest(
+                saved.getId(), "101", RoomType.DOUBLE_BED, new BigDecimal("120.00"))).getId();
 
         // Unique emails, so the seed never collides with rows another test left behind.
         guestEmails = new ArrayList<>();

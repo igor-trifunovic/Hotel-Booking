@@ -2,7 +2,8 @@ package com.example.hotelmanagementsystem.controller;
 
 import com.example.hotelmanagementsystem.enums.RoomType;
 import com.example.hotelmanagementsystem.model.Hotel;
-import com.example.hotelmanagementsystem.model.Room;
+import com.example.hotelmanagementsystem.dto.CreateRoomRequest;
+import com.example.hotelmanagementsystem.service.RoomService;
 import com.example.hotelmanagementsystem.repository.HotelRepository;
 import com.example.hotelmanagementsystem.support.AbstractIntegrationTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -33,6 +34,7 @@ class ReservationWorkflowTest extends AbstractIntegrationTest {
     private ObjectMapper json;
     @Autowired
     private HotelRepository hotels;
+    @Autowired private RoomService roomService;
 
     @Test
     void bookingBlocksTheRoomUntilTheGuestCancels() throws Exception {
@@ -40,14 +42,9 @@ class ReservationWorkflowTest extends AbstractIntegrationTest {
         hotel.setName("Reservation Workflow Hotel");
         hotel.setLocation("Berlin");
 
-        Room room = new Room();
-        room.setRoomNumber("101");
-        room.setRoomType(RoomType.DOUBLE_BED);
-        room.setRoomPrice(new BigDecimal("120.00"));
-        room.setHotel(hotel);
-        hotel.getRooms().add(room);
         Hotel saved = hotels.save(hotel);
-        long roomId = saved.getRooms().getFirst().getId();
+        long roomId = roomService.createRoom(new CreateRoomRequest(
+                saved.getId(), "101", RoomType.DOUBLE_BED, new BigDecimal("120.00"))).getId();
 
         String email = UUID.randomUUID() + "@example.com";
         mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
