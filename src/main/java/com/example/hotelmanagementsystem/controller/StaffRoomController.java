@@ -1,17 +1,13 @@
 package com.example.hotelmanagementsystem.controller;
 
+import com.example.hotelmanagementsystem.dto.BedAssignment;
 import com.example.hotelmanagementsystem.dto.CreateRoomRequest;
 import com.example.hotelmanagementsystem.dto.RoomResponse;
+import com.example.hotelmanagementsystem.service.RoomConfigurationService;
 import com.example.hotelmanagementsystem.service.RoomService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
 import java.util.List;
@@ -21,9 +17,11 @@ import java.util.List;
 public class StaffRoomController {
 
     private final RoomService roomService;
+    private final RoomConfigurationService roomConfigurationService;
 
-    public StaffRoomController(RoomService roomService) {
+    public StaffRoomController(RoomService roomService, RoomConfigurationService roomConfigurationService) {
         this.roomService = roomService;
+        this.roomConfigurationService = roomConfigurationService;
     }
 
     @GetMapping
@@ -37,5 +35,19 @@ public class StaffRoomController {
     @ResponseStatus(HttpStatus.CREATED)
     public RoomResponse createRoom(Principal staff, @RequestBody @Valid CreateRoomRequest request) {
         return RoomResponse.from(roomService.createStaffRoom(staff.getName(), request));
+    }
+
+    @PutMapping("/{roomId}/beds")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void updateBedConfiguration(Principal staff,
+                                       @PathVariable Long roomId,
+                                       @RequestParam Long hotelId,
+                                       @RequestBody List<BedAssignment> beds) {
+        roomConfigurationService.updateBedConfiguration(
+                staff.getName(),
+                hotelId,
+                roomId,
+                beds
+        );
     }
 }
